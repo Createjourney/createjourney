@@ -2,12 +2,15 @@ name: Journey AI frontend evidence
 on:
   pull_request:
     paths:
+      - 'index.html'
+      - 'journey-ai-discovery.js'
       - 'scripts/verify-journey-ai-frontend*'
       - '.github/workflows/journey-ai-frontend-evidence.yml'
   push:
     branches: [main]
     paths:
       - 'index.html'
+      - 'journey-ai-discovery.js'
       - 'scripts/verify-journey-ai-frontend*'
       - '.github/workflows/journey-ai-frontend-evidence.yml'
   workflow_dispatch:
