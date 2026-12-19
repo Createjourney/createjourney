@@ -48,3 +48,39 @@ test('login endpoint response is not accepted as deployed app', () => {
   assert.match(result.stdout, /"frontend_not_login_redirect": false/);
   assert.match(result.stdout, /"result": "FAILED"/);
 });
+
+ // Exercise the actual discovery wrapper, not a duplicate intent classifier.
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const discoverySource = readFileSync(new URL('../journey-ai-discovery.js', import.meta.url), 'utf8');
+function routeInspection(prompt, handlerAvailable, voiceReply = false) {
+  const start = discoverySource.indexOf('window.handleAiPrompt =');
+  const end = discoverySource.indexOf('/* =========================================================', start);
+  assert.ok(start >= 0 && end > start, 'routing wrapper must exist');
+  const calls = [];
+  const window = {};
+  if (handlerAvailable) window.CJJourneyPartnerAsk = (...args) => calls.push(['partner', ...args]);
+  runInNewContext(discoverySource.slice(start, end), {
+    window, keyOf: value => value.toLowerCase(),
+    addAiMessage: (...args) => calls.push(['message', ...args]),
+    discoveryResponse: () => { throw new Error('unexpected discovery fallback'); },
+    looksLikeImageRequest: () => false,
+    originalHandleAiPrompt: (...args) => calls.push(['legacy', ...args])
+  });
+  window.handleAiPrompt(prompt, voiceReply);
+  return calls;
+}
+test('inspection without partner handler fails closed before legacy routing', () => {
+  const prompt = 'Inspect the pending proposal and do not change the board';
+  const calls = routeInspection(prompt, false, true);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], ['message', 'user', prompt]);
+  assert.equal(calls[1][0], 'message');
+  assert.equal(calls[1][1], 'ai');
+  assert.match(calls[1][2], /No action was taken/);
+  assert.equal(calls[1][4], true);
+});
+test('inspection with partner handler forwards original text and voice flag only', () => {
+  const prompt = 'Explain what the Apply button would change';
+  assert.deepEqual(routeInspection(prompt, true, true), [['partner', prompt, true]]);
+});
