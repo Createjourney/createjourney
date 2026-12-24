@@ -857,8 +857,13 @@ function(raw,voiceReply=false){
   // authenticated Journey AI backend, never the legacy keyword/action parser.
   // This is intentionally read-only: it does not generate Apply cards.
   const readOnlyIntent = /\b(inspect|explain|compare|verify|audit|investigate|analy[sz]e|what (?:will|would|does)|which actions|do not (?:make|apply|change)|don't (?:make|apply|change)|pending proposal|apply button)\b/i.test(text);
-  if(readOnlyIntent && typeof window.CJJourneyPartnerAsk === 'function') {
-    window.CJJourneyPartnerAsk(text, voiceReply);
+  if(readOnlyIntent) {
+    if(typeof window.CJJourneyPartnerAsk === 'function') {
+      window.CJJourneyPartnerAsk(text, voiceReply);
+    } else {
+      addAiMessage('user', text);
+      addAiMessage('ai', 'Journey AI inspection is temporarily unavailable. No action was taken. Please try again.', null, voiceReply);
+    }
     return;
   }
 
